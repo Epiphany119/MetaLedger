@@ -1,0 +1,14 @@
+{
+  "name": "metacoin-contracts",
+  "version": "1.0.0",
+  "description": "MetaCoin (ERC-20) 智能合约工程 - 区块链技术课程项目一",
+  "scripts": {
+    "compile": "truffle compile",
+    "migrate": "truffle migrate --reset",
+    "migrate:cli": "truffle migrate --reset --network ganache_cli",
+    "test": "truffle test"
+  },
+  "devDependencies": {
+    "truffle": "^5.11.5"
+  }
+}
