@@ -3,7 +3,7 @@
 > **课程名称**：区块链技术（课程代码：21110062）  
 > **所属院校**：广东财经大学（2026-2027 学年第 1 学期）  
 > **技术栈**：Solidity (ERC-20) + Truffle & Ganache + MetaMask + Java 17 (Spring Boot 3 + Web3j) + Vue 3 + MySQL 8.0  
-> **文档版本**：v1.0  
+> **文档版本**：v1.1（补充完整本地部署、MetaMask 配置与全链路联调测试流程）  
 
 ---
 
@@ -179,3 +179,73 @@
 | (2) 流程阐述：代币转账从发起到确认全过程 | 前端 `TransferPanel.vue` + MetaMask 签名 + Ganache 出块 + 后端 `token_transaction` 落库全链路 |
 | (3) 核心分析：通证与货币的区别及价值支撑 | 前端「原理与安全」模块与 `mint`/`burn` 供给模型分析 |
 | (4) 安全考量：The DAO 漏洞及本项目规避方案 | 合约中的 Checks-Effects-Interactions 范式、Solidity 0.8 溢出保护、权限修饰符 `onlyOwner` 及单元测试用例 |
+
+---
+
+## 9. 本地部署、MetaMask 配置与全链路联调测试流程
+
+本章节完整记录 **MetaLedger** 从零启动到本地全链路测试通过的标准实操步骤，可直接作为课程实验步骤、答辩演示手册及项目复现指南。
+
+### 9.1 前置环境与数据库初始化
+1. **本地工具要求**：JDK 17、Maven 3.8+、Node.js 18+、MySQL 8.0、IntelliJ IDEA、Chrome/Edge 浏览器。
+2. **初始化 MySQL 数据库**：执行 `sql/metacoin_init.sql`，自动创建 `metacoin_db` 数据库及 `token_transaction`、`address_book`、`wallet_account` 三张核心表与示例地址簿记录。
+3. **IDEA 导入 Maven 模块**：在 IntelliJ IDEA 中打开 `MetaLedger` 根目录后，右键 `backend/pom.xml` 选择 **Add as Maven Project**，等待 Maven 自动下载 Spring Boot 3.2.5、MySQL 驱动及 Web3j 依赖。
+4. **敏感配置隔离**：本地配置文件 `backend/src/main/resources/application.yml` 已加入 `.gitignore` 防止推送至 GitHub，仓库内保留不含密码的 `application.yml.example` 作为模板。
+
+### 9.2 启动本地以太坊测试链（Ganache）
+在终端 1 运行一键启动脚本（**保持该窗口持续运行，不要关闭**）：
+```bash
+./scripts/1_start_ganache.sh
+```
+- **核心参数**：监听端口 `7545`，固定链 ID 为 `1337`，并启用 `--wallet.deterministic`（确定性账户模式），确保每次重启 Ganache 后生成的 10 个测试账户地址与私钥保持完全一致，无需重复导入 MetaMask。
+- **默认测试账户**：
+  - 账户 `(0)`（合约部署者 / 初始 100 万 MTC 持有者）：`0x90F8bf6A479f320ead074411a4B0e7944Ea8c9C1`（初始余额 `1000 ETH`）
+  - 账户 `(1)`（常用测试收款方）：`0xFFcf8FDEE72ac11b5c542428B35EEF5769C409f0`（初始余额 `1000 ETH`）
+- **macOS 兼容性说明**：在 Apple Silicon + 新版 Node.js 环境下，终端出现 `µWS is not compatible ... Falling back to a NodeJS implementation` 属于正常降级提示，不影响本地联调。
+
+### 9.3 安装合约依赖并编译部署（Truffle）
+另开终端 2 运行合约部署脚本：
+```bash
+./scripts/2_deploy_contract.sh
+```
+- 脚本首次运行会自动在 `contracts/` 下执行 `npm install` 安装 Truffle 依赖，并拉取 `solc 0.8.20` 编译器编译 `MetaCoin.sol`。
+- 执行 `truffle migrate --reset` 将合约部署至 Ganache 本地链。
+- **实测部署验证记录**：
+  - 部署区块高度：`#1`
+  - 合约地址：`0xe78A0F7E598Cc8b0Bb87894B0F60dD2a88d6a8Ab`
+  - 初始发行量：`1,000,000 MTC`（全部铸造至账户 `(0)`）
+  - 部署消耗 Gas：`791,794`（Gas Price `3.375 Gwei`，总成本约 `0.0026723 ETH`）
+
+### 9.4 启动 Java 17 后端与 Vue 3 前端
+1. **配置并启动后端**：在本地 `backend/src/main/resources/application.yml` 中填入本机 MySQL 密码及上一步获得的合约地址（`metacoin.contract-address`），在 IDEA 中运行 `MetaCoinApplication`（默认监听 `8080` 端口）。
+2. **安装依赖并启动前端**：另开终端 3 运行前端启动脚本：
+```bash
+./scripts/3_start_frontend.sh
+```
+   脚本首次执行自动运行 `npm install` 安装 Vue 3、TypeScript、Axios、ethers.js v6 等依赖，随后启动 Vite 开发服务器（访问地址：`http://localhost:5173/`）。
+
+### 9.5 浏览器安装与配置 MetaMask
+1. **安装扩展并创建本地钱包**：在浏览器应用商店安装 **MetaMask** 扩展并固定在工具栏，按引导创建本地测试钱包并设置解锁密码。
+2. **添加自定义网络 `Ganache Local`**：
+   - 打开 MetaMask 面板 → 点击右上角 `≡` 菜单 → **网络（Networks）** → **添加自定义网络**。
+   - 依次填写：
+     - 网络名称：`Ganache Local`
+     - 默认 RPC URL：`http://localhost:7545`（或本机回环端口 `7545`）
+     - 链 ID：`1337`
+     - 货币符号：`ETH`
+   - 点击 **保存**（若出现“网络名称与链 ID 建议为 Localhost 8545”的黄色提示，直接忽略并保存即可）。
+3. **显示并切换至测试网络（新版 MetaMask 关键步骤）**：
+   - 新版 MetaMask 默认折叠链 ID 为 `1337` 的本地测试网络；需点击主页「代币」下方的 **`所有网络`** 下拉框（或进入网络管理页），在底部打开 **显示测试网络（Show test networks）** 开关，再选中 **Ganache Local**。
+4. **导入 Ganache 测试账户 `(0)`**：
+   - 点击 MetaMask 顶部左上角 **`Account 1 ∨`** → **添加账户或硬件钱包** → 选择 **私钥（导入账户）**。
+   - 从终端 1 的 `Private Keys` 列表中复制账户 `(0)` 对应的私钥并导入（仅限本地测试链使用，切勿用于真实主网）。
+   - 导入后切到该账户（`0x90F8...c9C1`），即可看到剩余约 **`999.997 ETH`**（1000 ETH 扣除部署合约的 0.00267 ETH Gas 费），证明钱包与本地链完全连通。
+
+### 9.6 全链路联调与测试验收清单
+| 验收步骤 | 操作内容 | 预期验证结果 |
+| :--- | :--- | :--- |
+| 1. 识别钱包插件 | 打开 `http://localhost:5173/` 并按 `Cmd + R` 刷新页面 | 页面正常加载，可检测到 `window.ethereum` |
+| 2. 绑定合约地址 | 在顶部输入框粘贴 `0xe78A0F7E598Cc8b0Bb87894B0F60dD2a88d6a8Ab` 并点击「应用地址」 | 总览卡片显示「Ganache 节点在线」、区块高度 `#1` 与总发行量 `1,000,000 MTC` |
+| 3. 连接钱包与导入代币 | 点击「连接 MetaMask 钱包」选中 `Imported Account 1`，再点击「+ 添加 MTC 到 MetaMask」 | 网页总览卡片与 MetaMask 资产列表均显示当前余额 `1,000,000 MTC` |
+| 4. 链上转账测试 | 向账户 `(1)` `0xFFcf8FDEE72ac11b5c542428B35EEF5769C409f0` 转账 `100 MTC` 并填写备注，在 MetaMask 弹窗确认 | 链上出块确认，发送方余额减少为 `999,900 MTC`，状态提示同步 MySQL 成功 |
+| 5. 余额与流水核验 | 在右侧输入账户 `(1)` 查询链上余额，并切换至「交易历史」标签页 | 查得账户 `(1)` 余额 `100 MTC`；交易历史展示完整 `txHash`、区块号、Gas 消耗与业务备注，MySQL `token_transaction` 表同步落库 |

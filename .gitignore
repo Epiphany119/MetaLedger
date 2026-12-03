@@ -1,5 +1,4 @@
 # 本地敏感配置文件（不推送到 GitHub）
-backend/src/main/resources/application.yml
 backend/src/main/resources/application-local.yml
 backend/src/main/resources/application-local.properties
 .env

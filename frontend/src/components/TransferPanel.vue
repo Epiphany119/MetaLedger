@@ -59,7 +59,9 @@ async function handleTransfer() {
     errorMsg.value = '请先点击右上角“连接 MetaMask”'
     return
   }
-  if (!toAddress.value.trim() || !amount.value.trim() || Number(amount.value) <= 0) {
+  const cleanTo = String(toAddress.value ?? '').trim()
+  const cleanAmount = String(amount.value ?? '').trim()
+  if (!cleanTo || !cleanAmount || Number(cleanAmount) <= 0) {
     errorMsg.value = '请填写有效的收款地址与大于 0 的转账金额'
     return
   }
@@ -67,7 +69,7 @@ async function handleTransfer() {
   sending.value = true
   stepText.value = '1/3 正在唤起 MetaMask 等待私钥签名...'
   try {
-    const receipt = await props.sendMetaCoin(toAddress.value.trim(), amount.value.trim())
+    const receipt = await props.sendMetaCoin(cleanTo, cleanAmount)
     stepText.value = '2/3 交易已上链确认，正在同步记录至 Java 后端与 MySQL...'
 
     try {
