@@ -30,21 +30,25 @@ function showToast(msg: string) {
 async function loadBackendData() {
   loadingTx.value = true
   try {
-    const [ov, txs, book] = await Promise.all([
+    const [ovRes, txRes, bookRes] = await Promise.allSettled([
       metaCoinApi.getOverview(wallet.contractAddress.value || undefined),
       metaCoinApi.listTransactions(),
       metaCoinApi.listAddressBook(wallet.account.value || undefined)
     ])
-    overview.value = ov
-    transactions.value = txs
-    addressBook.value = book
 
-    if (!wallet.contractAddress.value && ov.contractAddress) {
-      wallet.setContractAddress(ov.contractAddress)
-      contractInput.value = ov.contractAddress
+    if (ovRes.status === 'fulfilled') {
+      overview.value = ovRes.value
+      if (!wallet.contractAddress.value && ovRes.value.contractAddress) {
+        wallet.setContractAddress(ovRes.value.contractAddress)
+        contractInput.value = ovRes.value.contractAddress
+      }
     }
-  } catch {
-    // 后端未启动时保持页面可用，仅依赖 MetaMask 链上交互
+    if (txRes.status === 'fulfilled') {
+      transactions.value = txRes.value
+    }
+    if (bookRes.status === 'fulfilled') {
+      addressBook.value = bookRes.value
+    }
   } finally {
     loadingTx.value = false
   }

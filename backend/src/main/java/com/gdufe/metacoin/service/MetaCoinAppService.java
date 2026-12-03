@@ -120,10 +120,21 @@ public class MetaCoinAppService {
     }
 
     public List<TokenTransaction> listTransactions(String address, String txType, String keyword) {
-        String cleanAddress = (address == null || address.isBlank()) ? null : address.trim();
+        String cleanAddress = (address == null || address.isBlank()) ? null : address.trim().toLowerCase(Locale.ROOT);
         String cleanType = (txType == null || txType.isBlank() || "ALL".equalsIgnoreCase(txType)) ? null : txType.trim().toUpperCase(Locale.ROOT);
-        String cleanKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        return transactionRepository.searchTransactions(cleanAddress, cleanType, cleanKeyword);
+        String cleanKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim().toLowerCase(Locale.ROOT);
+
+        List<TokenTransaction> all = transactionRepository.findAllByOrderByCreatedAtDesc();
+        return all.stream()
+                .filter(t -> cleanAddress == null
+                        || (t.getFromAddress() != null && t.getFromAddress().toLowerCase(Locale.ROOT).equals(cleanAddress))
+                        || (t.getToAddress() != null && t.getToAddress().toLowerCase(Locale.ROOT).equals(cleanAddress)))
+                .filter(t -> cleanType == null
+                        || (t.getTxType() != null && t.getTxType().equalsIgnoreCase(cleanType)))
+                .filter(t -> cleanKeyword == null
+                        || (t.getTxHash() != null && t.getTxHash().toLowerCase(Locale.ROOT).contains(cleanKeyword))
+                        || (t.getRemark() != null && t.getRemark().toLowerCase(Locale.ROOT).contains(cleanKeyword)))
+                .toList();
     }
 
     public TokenTransaction getTransactionByHash(String txHash) {
